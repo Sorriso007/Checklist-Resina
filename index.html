@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Checklist OP</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background: #00AFEF;
+    margin: 0;
+    padding: 20px;
+    color: #333;
+  }
+  h1 { text-align: center; color: #fff; }
+  .search-box {
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .search-box input {
+    padding: 10px;
+    font-size: 16px;
+    max-width: 200px;
+    width: 100%;
+  }
+  .search-box button {
+    padding: 10px 15px;
+    font-size: 16px;
+    cursor: pointer;
+    margin-left: 5px;
+  }
+  .layer {
+    background: #fff;
+    border-radius: 12px;
+    padding: 15px;
+    margin: 10px auto;
+    max-width: 500px;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    text-align: center;
+  }
+  .layer span.camada-id {
+    display: inline-block;
+    background: #00AFEF;
+    color: #fff;
+    padding: 5px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    margin: 10px 0;
+  }
+  .materials {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .material-card {
+    margin: 5px auto;
+    padding: 8px 10px;
+    border-radius: 10px;
+    width: 45%;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+    color: #fff;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.2);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .a { background: #28a745; }
+  .b { background: #6f42c1; }
+  .c { background: #cd8dc1; color: #333; }
+
+  .sonda-status {
+    display: inline-block;
+    margin-top: 5px;
+    padding: 3px 6px;
+    border-radius: 6px;
+    font-size: 11px;
+    color: #fff;
+  }
+  .conforme { background: #04ff00; }
+  .naoConforme { background: #dc3545; }
+  .outros { background: #007bff; }
+
+  #progress {
+    text-align: center;
+    margin-top: 15px;
+    font-weight: bold;
+    color: #fff;
+    display: none;
+  }
+  #finalizar, #limpar {
+    display: none;
+    margin: 20px auto;
+    padding: 12px 20px;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 16px;
+  }
+  #finalizar { background: #28a745; }
+  #finalizar:hover { background: #218838; }
+  #limpar { background: #dc3545; margin-left: 2px; }
+  #limpar:hover { background: #c82333; }
+  .modal {
+    display: none;
+    position: fixed;
+    top: 0; left: 0;
+    width: 80%; height: 50%;
+    background: rgba(0,0,0,0.6);
+    justify-content: center;
+    align-items: center;
+    overflow-y: auto;
+  }
+  .modal-content {
+    background: #fff;
+    padding: 25px;
+    border-radius: 12px;
+    width: 80%;
+    max-width: 350px;
+    position: relative;
+    z-index: 10;
+  }
+  .close { float: right; cursor: pointer; font-size: 18px; }
+  .preview { margin-top: 10px; }
+  .preview img { max-width: 100%; border-radius: 8px; margin-top: 8px; }
+  textarea { width: 90%; margin-top: 10px; margin-bottom: 15px; padding: 5px; }
+  label { display: block; margin-top: 10px; }
+
+  @media (max-width: 600px){
+    .material-card { width: 80%; font-size: 12px; }
+    .sonda-status { font-size: 10px; padding: 2px 4px; }
+    #finalizar, #limpar { width: 90%; }
+    .modal-content { width: 90%; max-width: 300px; padding: 20px; }
+    textarea { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<h1>Checklist OP</h1>
+
+<div class="search-box">
+  <input type="text" id="opInput" placeholder="Digite o número da OP">
+  <button onclick="buscarOP()">Buscar</button>
+  <button id="limpar" onclick="limparDados()">Limpar Dados</button>
+</div>
+
+<div id="opData"></div>
+<div id="progress">0% concluído</div>
+<button id="finalizar" onclick="finalizarOP()">Finalizar OP</button>
+
+<div id="modal" class="modal">
+  <div class="modal-content">
+    <span class="close" onclick="closeModal()">&times;</span>
+    <h3 id="modalMaterial"></h3>
+    <label for="sondaSelect">Escolha a sonda:</label>
+    <select id="sondaSelect"></select>
+
+    <label for="statusSelect">Status:</label>
+    <select id="statusSelect" onchange="toggleStatusFields()">
+      <option value="conforme">Conforme</option>
+      <option value="naoConforme">Não conforme</option>
+      <option value="outros">Outros</option>
+    </select>
+
+    <div id="naoConformeFields" style="display:none;">
+      <label>Imagem:</label>
+      <input type="file" id="imageInput" accept="image/*" onchange="previewImage(event)">
+      <div class="preview" id="imagePreview"></div>
+      <label>Observação:</label>
+      <textarea id="obsNaoConforme" rows="3"></textarea>
+    </div>
+
+    <div id="outrosFields" style="display:none;">
+      <label>Observação:</label>
+      <textarea id="obsOutros" rows="3"></textarea>
+    </div>
+
+    <button onclick="salvarEscolha()">Salvar</button>
+  </div>
+</div>
+
+<script>
+let dadosOP = {
+  "1518": {
+    A: ["HF2208","EB0872","AUX"],
+    B: ["9212","DT-70"],
+    C: ["TG2085","EB0872","AUX"]
+  }
+};
+let escolhas = {};
+
+function buscarOP(){
+  const op = document.getElementById("opInput").value.trim();
+  const container = document.getElementById("opData");
+  container.innerHTML="";
+  escolhas={};
+  if(dadosOP[op]){
+    for(const camada in dadosOP[op]){
+      const div=document.createElement("div");
+      div.className="layer";
+      div.innerHTML=`<h2>Camada <span class='camada-id'>${camada}</span></h2><div class='materials'></div>`;
+      dadosOP[op][camada].forEach(material=>{
+        const btn=document.createElement("div");
+        btn.textContent=material;
+        btn.classList.add("material-card",camada.toLowerCase());
+        btn.onclick=()=>openModal(material,camada);
+        div.querySelector(".materials").appendChild(btn);
+      });
+      container.appendChild(div);
+    }
+    document.getElementById("progress").style.display="block";
+    document.getElementById("finalizar").style.display="block";
+    document.getElementById("limpar").style.display="inline-block";
+  }else{ alert("OP não encontrada!"); }
+  updateProgress();
+}
+
+function openModal(material, camada){
+  document.getElementById("modal").style.display="flex";
+  document.getElementById("modalMaterial").innerText=material;
+  const sondaSelect=document.getElementById("sondaSelect");
+  sondaSelect.innerHTML="";
+  let sondas=camada==="A"?["A1","A2","A3","A4"]:camada==="B"?["B1","B2","B3","B4"]:["C1","C2","C3","C4"];
+  sondas.forEach(s=>{
+    let opt=document.createElement("option");
+    opt.value=s; opt.textContent=s; sondaSelect.appendChild(opt);
+  });
+  document.getElementById("statusSelect").value="conforme";
+  document.getElementById("naoConformeFields").style.display="none";
+  document.getElementById("outrosFields").style.display="none";
+  document.getElementById("imagePreview").innerHTML="";
+}
+
+function closeModal(){ document.getElementById("modal").style.display="none"; }
+function toggleStatusFields(){
+  const status=document.getElementById("statusSelect").value;
+  document.getElementById("naoConformeFields").style.display=status==="naoConforme"?"block":"none";
+  document.getElementById("outrosFields").style.display=status==="outros"?"block":"none";
+}
+function previewImage(event){
+  const file=event.target.files[0];
+  const preview=document.getElementById("imagePreview");
+  preview.innerHTML="";
+  if(file){
+    const img=document.createElement("img");
+    img.src=URL.createObjectURL(file);
+    preview.appendChild(img);
+  }
+}
+
+function salvarEscolha(){
+  const material=document.getElementById("modalMaterial").innerText;
+  const sonda=document.getElementById("sondaSelect").value;
+  const status=document.getElementById("statusSelect").value;
+  let dados={sonda,status};
+  if(status==="naoConforme") dados.obs=document.getElementById("obsNaoConforme").value;
+  if(status==="outros") dados.obs=document.getElementById("obsOutros").value;
+  escolhas[material]=dados;
+
+  // Atualiza cartão visual dentro do material
+  const cards=document.querySelectorAll(".material-card");
+  cards.forEach(card=>{
+    if(card.textContent.startsWith(material)){
+      card.innerHTML=`${material} <span class="sonda-status ${status}">${sonda} - ${status.charAt(0).toUpperCase()+status.slice(1)}</span>`;
+    }
+  });
+
+  closeModal();
+  updateProgress();
+}
+
+function updateProgress(){
+  const total=document.querySelectorAll(".materials .material-card").length;
+  const preenchidos=Object.keys(escolhas).length;
+  let percent=total?Math.round((preenchidos/total)*100):0;
+  document.getElementById("progress").innerText=`${percent}% concluído`;
+}
+
+function finalizarOP(){
+  document.getElementById("progress").innerText="100% concluído";
+  alert("OP finalizada com sucesso!");
+}
+
+function limparDados(){
+  document.getElementById("opData").innerHTML="";
+  document.getElementById("progress").innerText="0% concluído";
+  document.getElementById("progress").style.display="none";
+  document.getElementById("finalizar").style.display="none";
+  document.getElementById("limpar").style.display="none";
+  document.getElementById("opInput").value="";
+  escolhas={};
+}
+</script>
+</body>
+</html>
+    
